@@ -43,12 +43,15 @@ export default function Home() {
   const [data, setData] = useState<Data>(defaults);
   const [saved, setSaved] = useState(false);
   const [showWatermark, setShowWatermark] = useState(true);
+  const [logoImage, setLogoImage] = useState("");
   const loaded = useRef(false);
+  const logoInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const stored = localStorage.getItem("transaction-demo-data");
     if (stored) { try { setData({ ...defaults, ...JSON.parse(stored) }); } catch {} }
     setShowWatermark(localStorage.getItem("transaction-demo-watermark") !== "hidden");
+    setLogoImage(localStorage.getItem("transaction-demo-logo") || "");
     loaded.current = true;
   }, []);
 
@@ -70,6 +73,27 @@ export default function Home() {
 
   const set = (key: keyof Data, value: string) => setData((current) => ({ ...current, [key]: value }));
   const reset = () => { if (confirm("恢复全部示例内容？当前修改将被清除。")) setData(defaults); };
+  const uploadLogo = (file?: File) => {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) { alert("请选择图片文件。"); return; }
+    if (file.size > 2 * 1024 * 1024) { alert("图片请控制在 2MB 以内。"); return; }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result || "");
+      try {
+        localStorage.setItem("transaction-demo-logo", result);
+        setLogoImage(result);
+      } catch {
+        alert("图片太大，无法保存，请换一张更小的图片。");
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+  const removeLogo = () => {
+    localStorage.removeItem("transaction-demo-logo");
+    setLogoImage("");
+    if (logoInput.current) logoInput.current.value = "";
+  };
 
   return (
     <main>
@@ -80,9 +104,15 @@ export default function Home() {
 
       <article className={`sheet ${showWatermark ? "" : "watermark-hidden"}`}>
         <div className="permanent-watermark" aria-hidden="true">SAMPLE · NOT A BANK RECORD</div>
-        <div className="demo-band">演示模板 · 非银行凭证 · SAMPLE ONLY</div>
         <header className="print-header"><Field label="打印时间" value={data.printedAt} onChange={(v) => set("printedAt", v)} /><Field label="文档标题" value={data.documentTitle} onChange={(v) => set("documentTitle", v)} /></header>
-        <div className="brand"><Field label="品牌名称" value={data.brandMain} onChange={(v) => set("brandMain", v)} /><Field label="品牌副标题" value={data.brandSub} onChange={(v) => set("brandSub", v)} /></div>
+        <div className={`logo-uploader ${logoImage ? "has-image" : ""}`}>
+          <input ref={logoInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(e) => uploadLogo(e.target.files?.[0])} className="logo-file-input" aria-label="上传品牌图片" />
+          <button type="button" className="logo-select" onClick={() => logoInput.current?.click()}>
+            {logoImage ? <img src={logoImage} alt="已上传的品牌图片" /> : <span><b>上传品牌图片</b><small>点击选择 PNG、JPG、WebP 或 GIF，最大 2MB</small></span>}
+            <em className="logo-upload-hint">{logoImage ? "点击更换图片" : "选择图片"}</em>
+          </button>
+          {logoImage && <button type="button" className="logo-remove" onClick={removeLogo}>移除图片</button>}
+        </div>
         <Field label="来源说明" value={data.printedFrom} onChange={(v) => set("printedFrom", v)} />
         <Field label="主标题" value={data.heading} onChange={(v) => set("heading", v)} />
         <Field label="账户摘要" value={data.account} onChange={(v) => set("account", v)} />
