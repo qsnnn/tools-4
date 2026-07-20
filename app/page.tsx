@@ -29,6 +29,8 @@ const defaults = {
 };
 
 type Data = typeof defaults;
+type LogoTransform = { scale: number; x: number; y: number };
+const defaultLogoTransform: LogoTransform = { scale: 1, x: 0, y: 0 };
 
 function Field({ value, onChange, multiline = false, label }: { value: string; onChange: (v: string) => void; multiline?: boolean; label: string }) {
   const Tag = multiline ? "textarea" : "input";
@@ -44,6 +46,7 @@ export default function Home() {
   const [saved, setSaved] = useState(false);
   const [showWatermark, setShowWatermark] = useState(true);
   const [logoImage, setLogoImage] = useState("");
+  const [logoTransform, setLogoTransform] = useState<LogoTransform>(defaultLogoTransform);
   const loaded = useRef(false);
   const logoInput = useRef<HTMLInputElement>(null);
 
@@ -52,6 +55,8 @@ export default function Home() {
     if (stored) { try { setData({ ...defaults, ...JSON.parse(stored) }); } catch {} }
     setShowWatermark(localStorage.getItem("transaction-demo-watermark") !== "hidden");
     setLogoImage(localStorage.getItem("transaction-demo-logo") || "");
+    const storedTransform = localStorage.getItem("transaction-demo-logo-transform");
+    if (storedTransform) { try { setLogoTransform({ ...defaultLogoTransform, ...JSON.parse(storedTransform) }); } catch {} }
     loaded.current = true;
   }, []);
 
@@ -91,8 +96,21 @@ export default function Home() {
   };
   const removeLogo = () => {
     localStorage.removeItem("transaction-demo-logo");
+    localStorage.removeItem("transaction-demo-logo-transform");
     setLogoImage("");
+    setLogoTransform(defaultLogoTransform);
     if (logoInput.current) logoInput.current.value = "";
+  };
+  const adjustLogo = (change: Partial<LogoTransform>) => {
+    setLogoTransform((current) => {
+      const next = {
+        scale: Math.min(2.5, Math.max(0.5, change.scale ?? current.scale)),
+        x: Math.min(120, Math.max(-120, change.x ?? current.x)),
+        y: Math.min(40, Math.max(-40, change.y ?? current.y)),
+      };
+      localStorage.setItem("transaction-demo-logo-transform", JSON.stringify(next));
+      return next;
+    });
   };
 
   return (
@@ -108,10 +126,21 @@ export default function Home() {
         <div className={`logo-uploader ${logoImage ? "has-image" : ""}`}>
           <input ref={logoInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(e) => uploadLogo(e.target.files?.[0])} className="logo-file-input" aria-label="上传品牌图片" />
           <button type="button" className="logo-select" onClick={() => logoInput.current?.click()}>
-            {logoImage ? <img src={logoImage} alt="已上传的品牌图片" /> : <span><b>上传品牌图片</b><small>点击选择 PNG、JPG、WebP 或 GIF，最大 2MB</small></span>}
+            {logoImage ? <img src={logoImage} alt="已上传的品牌图片" style={{ transform: `translate(${logoTransform.x}px, ${logoTransform.y}px) scale(${logoTransform.scale})` }} /> : <span><b>上传品牌图片</b><small>点击选择 PNG、JPG、WebP 或 GIF，最大 2MB</small></span>}
             <em className="logo-upload-hint">{logoImage ? "点击更换图片" : "选择图片"}</em>
           </button>
           {logoImage && <button type="button" className="logo-remove" onClick={removeLogo}>移除图片</button>}
+          {logoImage && <div className="logo-controls" aria-label="图片位置和大小调整">
+            <button type="button" onClick={() => adjustLogo({ scale: logoTransform.scale - 0.1 })} aria-label="缩小图片">−</button>
+            <button type="button" onClick={() => adjustLogo({ scale: logoTransform.scale + 0.1 })} aria-label="放大图片">＋</button>
+            <span className="control-divider" />
+            <button type="button" onClick={() => adjustLogo({ x: logoTransform.x - 8 })} aria-label="图片向左移动">←</button>
+            <button type="button" onClick={() => adjustLogo({ y: logoTransform.y - 5 })} aria-label="图片向上移动">↑</button>
+            <button type="button" onClick={() => adjustLogo({ y: logoTransform.y + 5 })} aria-label="图片向下移动">↓</button>
+            <button type="button" onClick={() => adjustLogo({ x: logoTransform.x + 8 })} aria-label="图片向右移动">→</button>
+            <span className="control-divider" />
+            <button type="button" className="reset-logo" onClick={() => adjustLogo(defaultLogoTransform)}>复位</button>
+          </div>}
         </div>
         <Field label="来源说明" value={data.printedFrom} onChange={(v) => set("printedFrom", v)} />
         <Field label="主标题" value={data.heading} onChange={(v) => set("heading", v)} />
