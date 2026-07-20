@@ -44,7 +44,6 @@ function Pair({ label, field, value, set }: { label: string; field: keyof Data; 
 export default function Home() {
   const [data, setData] = useState<Data>(defaults);
   const [saved, setSaved] = useState(false);
-  const [showWatermark, setShowWatermark] = useState(true);
   const [logoImage, setLogoImage] = useState("");
   const [logoTransform, setLogoTransform] = useState<LogoTransform>(defaultLogoTransform);
   const loaded = useRef(false);
@@ -53,7 +52,6 @@ export default function Home() {
   useEffect(() => {
     const stored = localStorage.getItem("transaction-demo-data");
     if (stored) { try { setData({ ...defaults, ...JSON.parse(stored) }); } catch {} }
-    setShowWatermark(localStorage.getItem("transaction-demo-watermark") !== "hidden");
     setLogoImage(localStorage.getItem("transaction-demo-logo") || "");
     const storedTransform = localStorage.getItem("transaction-demo-logo-transform");
     if (storedTransform) { try { setLogoTransform({ ...defaultLogoTransform, ...JSON.parse(storedTransform) }); } catch {} }
@@ -67,14 +65,6 @@ export default function Home() {
     const timer = setTimeout(() => setSaved(false), 1200);
     return () => clearTimeout(timer);
   }, [data]);
-
-  const toggleWatermark = () => {
-    setShowWatermark((current) => {
-      const next = !current;
-      localStorage.setItem("transaction-demo-watermark", next ? "visible" : "hidden");
-      return next;
-    });
-  };
 
   const set = (key: keyof Data, value: string) => setData((current) => ({ ...current, [key]: value }));
   const reset = () => { if (confirm("恢复全部示例内容？当前修改将被清除。")) setData(defaults); };
@@ -117,11 +107,10 @@ export default function Home() {
     <main>
       <div className="toolbar" aria-label="页面工具">
         <div><strong>交易详情编辑器</strong><small>{saved ? "已自动保存" : "点击页面中的文字即可修改"}</small></div>
-        <div className="actions"><button onClick={toggleWatermark} className="secondary">{showWatermark ? "隐藏水印" : "显示水印"}</button><button onClick={reset} className="secondary">恢复示例</button><button onClick={() => window.print()}>打印 / 存为 PDF</button></div>
+        <div className="actions"><button onClick={reset} className="secondary">恢复示例</button><button onClick={() => window.print()}>打印 / 存为 PDF</button></div>
       </div>
 
-      <article className={`sheet ${showWatermark ? "" : "watermark-hidden"}`}>
-        <div className="permanent-watermark" aria-hidden="true">SAMPLE · NOT A BANK RECORD</div>
+      <article className="sheet">
         <header className="print-header"><Field label="打印时间" value={data.printedAt} onChange={(v) => set("printedAt", v)} /><Field label="文档标题" value={data.documentTitle} onChange={(v) => set("documentTitle", v)} /></header>
         <div className={`logo-uploader ${logoImage ? "has-image" : ""}`}>
           <input ref={logoInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(e) => uploadLogo(e.target.files?.[0])} className="logo-file-input" aria-label="上传品牌图片" />
